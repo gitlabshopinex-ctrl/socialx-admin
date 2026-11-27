@@ -45,10 +45,14 @@ export function resolveSocialxBaseUrl(requestOrigin?: string): string {
 
 export const adminConfig = {
   socialxBaseUrl: resolveSocialxBaseUrl(),
-  signingSecret: socialxSigningSecret(),
+  get signingSecret() {
+    return socialxSigningSecret();
+  },
   audience: socialxAudience(),
   issuer: socialxIssuer(),
-  sessionSecret: adminSessionSecret(),
+  get sessionSecret() {
+    return adminSessionSecret();
+  },
   sessionCookie: process.env.ADMIN_SESSION_COOKIE ?? "sx_admin_session",
   csrfCookie: `${process.env.ADMIN_SESSION_COOKIE ?? "sx_admin_session"}.csrf`,
   idleTtlMinutes: Number.parseInt(process.env.ADMIN_IDLE_TTL_MINUTES ?? "30", 10),
