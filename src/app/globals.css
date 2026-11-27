@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+@theme {
+  --color-socialx-red: #ff2d55;
+  --color-socialx-red-dark: #d91c42;
+  --color-socialx-surface: var(--sx-surface);
+  --color-socialx-panel: var(--sx-panel);
+  --color-socialx-elevated: var(--sx-elevated);
+  --color-socialx-border: var(--sx-border);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-fade-in: fade-in 0.16s ease-out;
+  --animate-slide-in: slide-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --sx-bg: #000000;
+  --sx-surface: #09090b;
+  --sx-panel: #101013;
+  --sx-elevated: #17171c;
+  --sx-border: #232329;
+  --sx-border-strong: #34343d;
+  --sx-text: #ffffff;
+  --sx-text-secondary: #a1a1aa;
+  --sx-text-muted: #71717a;
+  --sx-hover: rgba(255, 255, 255, 0.035);
+  --sx-pattern-line: rgba(255, 255, 255, 0.055);
+  --sx-pattern-dot: rgba(255, 45, 85, 0.22);
+  --sx-shimmer-a: #141418;
+  --sx-shimmer-b: #202026;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --sx-bg: #ffffff;
+  --sx-surface: #fafafa;
+  --sx-panel: #ffffff;
+  --sx-elevated: #f4f4f6;
+  --sx-border: #e4e4e8;
+  --sx-border-strong: #c8c8d0;
+  --sx-text: #09090b;
+  --sx-text-secondary: #52525b;
+  --sx-text-muted: #71717a;
+  --sx-hover: rgba(9, 9, 11, 0.035);
+  --sx-pattern-line: rgba(9, 9, 11, 0.06);
+  --sx-pattern-dot: rgba(255, 45, 85, 0.28);
+  --sx-shimmer-a: #f1f1f4;
+  --sx-shimmer-b: #e5e5ea;
+}
+
+/* ===================================================================
+ * ZERO BORDER-RADIUS ARCHITECTURAL DESIGN ("বর্ডার রেডিওস থাকবে না")
+ * Sharp, ultra-clean 0px geometry across every control, card & modal.
+ * =================================================================== */
+*,
+*::before,
+*::after {
+  border-radius: 0px !important;
+}
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background-color: var(--sx-bg);
+  color: var(--sx-text);
+}
+
+body {
+  background-color: var(--sx-bg);
+  color: var(--sx-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: -0.011em;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.022em;
+}
+
+/* Top header architectural Day/Night geometric grid pattern */
+.sx-header-pattern {
+  background-color: var(--sx-surface);
+  background-image:
+    linear-gradient(to right, var(--sx-pattern-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--sx-pattern-line) 1px, transparent 1px),
+    radial-gradient(var(--sx-pattern-dot) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 24px 24px;
+  background-position: -1px -1px, -1px -1px, 11px 11px;
+}
+
+.sx-brand-bar {
+  background: linear-gradient(90deg, #ff2d55 0%, #ff2d55 32%, var(--sx-border) 32%, var(--sx-border) 100%);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sx-border-strong) transparent;
+}
+*::-webkit-scrollbar { width: 7px; height: 7px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--sx-border-strong); }
+*::-webkit-scrollbar-thumb:hover { background: #ff2d55; }
+
+.shimmer {
+  background: linear-gradient(90deg, var(--sx-shimmer-a) 25%, var(--sx-shimmer-b) 37%, var(--sx-shimmer-a) 63%);
+  background-size: 400px 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+::selection {
+  background: rgba(255, 45, 85, 0.28);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #ff2d55;
+}
+
+input[type="range"] {
+  accent-color: #ff2d55;
+  height: 4px;
+}
+
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.75);
+  cursor: pointer;
+}
+[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #ff2d55;
+  outline-offset: 1px;
+}
+
+/* ===================================================================
+ * LIGHT THEME (DAY / WHITE MODE) ADAPTATION
+ * Ensures every existing and new admin screen renders with crisp dark
+ * ink on pure white surfaces and high-contrast hairlines.
+ * =================================================================== */
+[data-theme="light"] .bg-black {
+  background-color: #ffffff !important;
+}
+[data-theme="light"] .bg-black\/30,
+[data-theme="light"] .bg-black\/40,
+[data-theme="light"] .bg-black\/50 {
+  background-color: #f6f6f8 !important;
+}
+[data-theme="light"] .bg-black\/70,
+[data-theme="light"] .bg-black\/75,
+[data-theme="light"] .bg-black\/80 {
+  background-color: rgba(9, 9, 11, 0.45) !important;
+}
+[data-theme="light"] .bg-zinc-950,
+[data-theme="light"] .bg-zinc-950\/70 {
+  background-color: #f8f8fa !important;
+}
+[data-theme="light"] .bg-zinc-900,
+[data-theme="light"] .bg-zinc-900\/90,
+[data-theme="light"] .bg-zinc-900\/60 {
+  background-color: #f1f1f4 !important;
+}
+[data-theme="light"] .bg-zinc-800 {
+  background-color: #e6e6eb !important;
+}
+[data-theme="light"] .bg-\[\#151519\] {
+  background-color: #f7f7f9 !important;
+}
+[data-theme="light"] .bg-\[\#1a1014\] {
+  background-color: #fff1f4 !important;
+}
+[data-theme="light"] .hover\:bg-white\/\[0\.02\]:hover,
+[data-theme="light"] .hover\:bg-white\/\[0\.03\]:hover,
+[data-theme="light"] .hover\:bg-white\/\[0\.04\]:hover,
+[data-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: rgba(9, 9, 11, 0.04) !important;
+}
+[data-theme="light"] .hover\:bg-zinc-800:hover {
+  background-color: #e4e4ea !important;
+}
+[data-theme="light"] .text-white {
+  color: #09090b !important;
+}
+/* Keep crisp white text on solid red accent buttons & badges */
+[data-theme="light"] .bg-socialx-red,
+[data-theme="light"] .bg-socialx-red *,
+[data-theme="light"] .bg-socialx-red-dark,
+[data-theme="light"] .sx-on-accent {
+  color: #ffffff !important;
+}
+[data-theme="light"] .text-zinc-100,
+[data-theme="light"] .text-zinc-200 {
+  color: #18181b !important;
+}
+[data-theme="light"] .text-zinc-300 {
+  color: #27272a !important;
+}
+[data-theme="light"] .text-zinc-400 {
+  color: #52525b !important;
+}
+[data-theme="light"] .text-zinc-500 {
+  color: #63636e !important;
+}
+[data-theme="light"] .text-zinc-600 {
+  color: #71717a !important;
+}
+[data-theme="light"] .hover\:text-white:hover,
+[data-theme="light"] .hover\:text-zinc-100:hover,
+[data-theme="light"] .hover\:text-zinc-200:hover {
+  color: #09090b !important;
+}
+[data-theme="light"] .text-red-100,
+[data-theme="light"] .text-red-200,
+[data-theme="light"] .text-red-200\/90,
+[data-theme="light"] .text-rose-200 {
+  color: #9f1239 !important;
+}
+[data-theme="light"] .text-emerald-100,
+[data-theme="light"] .text-emerald-200,
+[data-theme="light"] .text-emerald-300 {
+  color: #065f46 !important;
+}
+[data-theme="light"] .text-amber-200,
+[data-theme="light"] .text-amber-300,
+[data-theme="light"] .text-amber-300\/90 {
+  color: #92400e !important;
+}
+[data-theme="light"] .text-sky-200,
+[data-theme="light"] .text-sky-300 {
+  color: #075985 !important;
+}
+[data-theme="light"] .text-violet-200,
+[data-theme="light"] .text-violet-300 {
+  color: #5b21b6 !important;
+}
+[data-theme="light"] .text-cyan-300 {
+  color: #155e75 !important;
+}
+[data-theme="light"] .border-zinc-700,
+[data-theme="light"] .border-zinc-800 {
+  border-color: #d4d4dc !important;
+}
+[data-theme="light"] .hover\:border-zinc-500:hover,
+[data-theme="light"] .hover\:border-zinc-600:hover,
+[data-theme="light"] .hover\:border-zinc-700:hover {
+  border-color: #9f9fa9 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
