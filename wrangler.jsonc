@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "socialx-admin",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": [
+    "global_fetch_strictly_public"
+  ],
+  "routes": [
+    {
+      "pattern": "socailx-admin-hub.shopinexbd.com",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "socialx-admin"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
