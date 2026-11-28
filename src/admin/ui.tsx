@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import type { Pagination } from "@/admin/api";
 
 /* ------------------------------ toasts ------------------------------ */
@@ -167,6 +167,9 @@ export function Input({
   className = "",
   required,
   disabled,
+  inputMode,
+  autoComplete,
+  maxLength,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -175,6 +178,9 @@ export function Input({
   className?: string;
   required?: boolean;
   disabled?: boolean;
+  inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+  maxLength?: number;
 }) {
   return (
     <input
@@ -183,6 +189,9 @@ export function Input({
       required={required}
       placeholder={placeholder}
       disabled={disabled}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
+      maxLength={maxLength}
       onChange={(event) => onChange(event.target.value)}
       className={`w-full rounded-lg border border-socialx-border bg-black px-3 py-2 text-sm text-white transition-colors placeholder:text-zinc-600 hover:border-zinc-700 focus:border-socialx-red focus:outline-none disabled:opacity-50 ${className}`}
     />

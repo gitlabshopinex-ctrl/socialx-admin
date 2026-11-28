@@ -7,19 +7,20 @@ import {
   createAdminUser,
   listAdminAuditLogs,
   listAdminUsers,
-  login,
   logout,
+  requestAdminOtp,
   readSession,
   requireAccess,
   resolveAccess,
   updateAdminUser,
+  verifyAdminOtp,
   writeAdminAudit,
 } from "@/admin/auth";
 import { SocialxApiError, permissionForEndpoint, socialxRequest } from "@/admin/socialx-client";
 
 export const dynamic = "force-dynamic";
 
-const loginSchema = z.object({ email: z.string().email(), password: z.string().min(6) });
+const verifyOtpSchema = z.object({ code: z.string().length(6) });
 const createAdminSchema = z.object({
   email: z.string().email(),
   name: z.string().min(2),
@@ -148,9 +149,13 @@ async function handle(request: NextRequest, segments: string[]): Promise<Respons
     /* ------------------------- authentication ------------------------- */
     if (root === "auth") {
       const action = rest[0];
-      if (method === "POST" && action === "login") {
-        const body = loginSchema.parse(await request.json());
-        const result = await login(body.email, body.password, request);
+      if (method === "POST" && action === "request-otp") {
+        const result = await requestAdminOtp(request);
+        return Response.json(result, { headers: JSON_HEADERS });
+      }
+      if (method === "POST" && action === "verify-otp") {
+        const body = verifyOtpSchema.parse(await request.json());
+        const result = await verifyAdminOtp(body.code, request);
         return Response.json(result, { headers: JSON_HEADERS });
       }
       if (method === "POST" && action === "logout") {

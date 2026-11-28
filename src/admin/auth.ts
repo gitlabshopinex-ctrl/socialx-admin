@@ -7,9 +7,9 @@
  */
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, gt, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { adminAuditLogs, adminLoginAttempts, adminSessions, adminUsers } from "@/db/schema";
+import { adminAuditLogs, adminLoginAttempts, adminOtpChallenges, adminSessions, adminUsers } from "@/db/schema";
 import { permissionsForRole, type AdminRole, type Permission } from "@/contracts/rbac";
 import { adminConfig } from "./config";
 
@@ -89,32 +89,114 @@ export async function isLoginBlocked(email: string, ip: string): Promise<boolean
   return (rows[0]?.n ?? 0) >= adminConfig.loginMaxAttempts;
 }
 
-export async function login(email: string, password: string, request: Request) {
+const OTP_TTL_MS = 5 * 60_000;
+const OTP_RESEND_MS = 60_000;
+const OTP_MAX_SENDS_PER_HOUR = 3;
+const OTP_MAX_ATTEMPTS = 5;
+
+function configuredAdminPhone(): { local: string; e164: string } {
+  const local = (process.env.ADMIN_PHONE_NUMBER ?? "01409514273").replace(/\s/g, "");
+  const digits = local.replace(/\D/g, "");
+  const national = digits.startsWith("880") ? digits.slice(3) : digits.startsWith("0") ? digits : `0${digits}`;
+  if (!/^01[3-9]\d{8}$/.test(national)) {
+    throw new AuthFailure(503, "otp_phone_not_configured", "The administrator phone number is not configured correctly");
+  }
+  return { local: national, e164: `+880${national.slice(1)}` };
+}
+
+function otpHash(challengeId: string, code: string): string {
+  return crypto.createHmac("sha256", adminConfig.sessionSecret).update(`${challengeId}:${code}`).digest("hex");
+}
+
+function sameHash(left: string, right: string): boolean {
+  const a = Buffer.from(left, "hex");
+  const b = Buffer.from(right, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export async function requestAdminOtp(request: Request) {
+  const { local, e164 } = configuredAdminPhone();
+  const apiKey = process.env.NISHCHIT_API_KEY?.trim();
+  if (!apiKey) throw new AuthFailure(503, "otp_provider_not_configured", "SMS verification is not configured");
+
   const ip = clientIp(request);
-  const normalized = email.trim().toLowerCase();
-  if (await isLoginBlocked(normalized, ip)) {
-    await recordLoginAttempt(normalized, ip, false, "rate_limited");
-    throw new AuthFailure(
-      429,
-      "rate_limited",
-      `Too many failed attempts. Login is locked for ${adminConfig.loginWindowMinutes} minutes.`,
-    );
+  const now = new Date();
+  const sinceHour = new Date(now.getTime() - 60 * 60_000);
+  const recent = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(adminOtpChallenges)
+    .where(and(eq(adminOtpChallenges.phone, local), gte(adminOtpChallenges.createdAt, sinceHour)));
+  if ((recent[0]?.n ?? 0) >= OTP_MAX_SENDS_PER_HOUR) {
+    throw new AuthFailure(429, "otp_send_limit", "Too many codes requested. Try again later.");
+  }
+  const recentFromIp = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(adminOtpChallenges)
+    .where(and(eq(adminOtpChallenges.ip, ip), gte(adminOtpChallenges.createdAt, sinceHour)));
+  if ((recentFromIp[0]?.n ?? 0) >= 10) {
+    throw new AuthFailure(429, "otp_ip_send_limit", "Too many verification requests from this connection. Try again later.");
   }
 
-  const rows = await db.select().from(adminUsers).where(eq(adminUsers.email, normalized)).limit(1);
-  const admin = rows[0];
-  const passwordOk = admin ? verifyPassword(password, admin.passwordHash) : false;
-  if (!admin || !passwordOk || admin.status !== "active") {
-    await recordLoginAttempt(normalized, ip, false, !admin ? "unknown_account" : admin.status !== "active" ? "disabled" : "bad_password");
-    if (admin && passwordOk) {
-      await db
-        .update(adminUsers)
-        .set({ failedAttempts: admin.failedAttempts + 1 })
-        .where(eq(adminUsers.id, admin.id));
+  const latest = await db
+    .select({ createdAt: adminOtpChallenges.createdAt })
+    .from(adminOtpChallenges)
+    .where(eq(adminOtpChallenges.phone, local))
+    .orderBy(desc(adminOtpChallenges.createdAt))
+    .limit(1);
+  if (latest[0] && now.getTime() - latest[0].createdAt.getTime() < OTP_RESEND_MS) {
+    throw new AuthFailure(429, "otp_resend_wait", "Wait before requesting another code.");
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const [challenge] = await db
+    .insert(adminOtpChallenges)
+    .values({
+      phone: local,
+      codeHash: "pending",
+      ip,
+      expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+    })
+    .returning({ id: adminOtpChallenges.id });
+  await db
+    .update(adminOtpChallenges)
+    .set({ codeHash: otpHash(challenge.id, code) })
+    .where(eq(adminOtpChallenges.id, challenge.id));
+
+  try {
+    const response = await fetch("https://api.nishchit.tech/v1/messages", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        "idempotency-key": `admin-otp-${challenge.id}`,
+      },
+      body: JSON.stringify({
+        to: e164,
+        body: `Your SocialX Admin OTP is ${code}`,
+        reference: challenge.id,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      await db.delete(adminOtpChallenges).where(eq(adminOtpChallenges.id, challenge.id));
+      throw new AuthFailure(502, "otp_send_failed", "SMS provider could not accept the verification code");
     }
-    throw new AuthFailure(401, "invalid_credentials", "Invalid administrator credentials");
+  } catch (error) {
+    if (error instanceof AuthFailure) throw error;
+    await db.delete(adminOtpChallenges).where(eq(adminOtpChallenges.id, challenge.id));
+    throw new AuthFailure(502, "otp_send_failed", "Could not contact the SMS provider. Try again shortly.");
   }
 
+  return {
+    ok: true,
+    expiresInSeconds: OTP_TTL_MS / 1000,
+    resendAfterSeconds: OTP_RESEND_MS / 1000,
+    phone: `${local.slice(0, 3)}••••${local.slice(-3)}`,
+  };
+}
+
+async function createAdminSession(admin: typeof adminUsers.$inferSelect, request: Request) {
+  const ip = clientIp(request);
   await db
     .update(adminUsers)
     .set({ failedAttempts: 0, lastLoginAt: new Date(), updatedAt: new Date() })
@@ -138,14 +220,13 @@ export async function login(email: string, password: string, request: Request) {
     })
     .returning();
 
-  await recordLoginAttempt(normalized, ip, true, "ok");
   await writeAdminAudit({
     adminId: admin.id,
     adminEmail: admin.email,
     adminRole: admin.role,
     action: "auth.login",
     method: "POST",
-    resource: "/admin-api/auth/login",
+    resource: "/admin-api/auth/verify-otp",
     ip,
     userAgent: request.headers.get("user-agent") ?? "unknown",
     status: 200,
@@ -153,8 +234,6 @@ export async function login(email: string, password: string, request: Request) {
 
   const cookieValue = `${inserted[0].id}.${sessionToken}`;
   const store = await cookies();
-  // Secure only when actually served over HTTPS (preview/proxy), so local HTTP
-  // development and testing still receive the session cookie.
   const proto =
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
     new URL(request.url).protocol.replace(":", "");
@@ -166,7 +245,6 @@ export async function login(email: string, password: string, request: Request) {
     path: "/",
     maxAge: adminConfig.absoluteTtlMinutes * 60,
   });
-  // Double-submit CSRF token: readable by the Admin Console JS, verified server-side.
   store.set(adminConfig.csrfCookie, csrfToken, {
     httpOnly: false,
     sameSite: "strict",
@@ -185,6 +263,63 @@ export async function login(email: string, password: string, request: Request) {
   return { admin: identity, session: { idleExpiresAt: inserted[0].idleExpiresAt, absoluteExpiresAt: inserted[0].absoluteExpiresAt } };
 }
 
+export async function verifyAdminOtp(codeInput: string, request: Request) {
+  const { local } = configuredAdminPhone();
+  const code = codeInput.trim();
+  const ip = clientIp(request);
+  if (!/^\d{6}$/.test(code)) {
+    await recordLoginAttempt(local, ip, false, "invalid_otp_format");
+    throw new AuthFailure(400, "invalid_otp", "Enter the six-digit verification code.");
+  }
+  if (await isLoginBlocked(local, ip)) {
+    await recordLoginAttempt(local, ip, false, "rate_limited");
+    throw new AuthFailure(429, "rate_limited", "Too many failed attempts. Try again later.");
+  }
+
+  const now = new Date();
+  const [challenge] = await db
+    .select()
+    .from(adminOtpChallenges)
+    .where(and(eq(adminOtpChallenges.phone, local), isNull(adminOtpChallenges.consumedAt), gt(adminOtpChallenges.expiresAt, now)))
+    .orderBy(desc(adminOtpChallenges.createdAt))
+    .limit(1);
+  if (!challenge || challenge.attempts >= OTP_MAX_ATTEMPTS) {
+    if (challenge) await db.update(adminOtpChallenges).set({ consumedAt: now }).where(eq(adminOtpChallenges.id, challenge.id));
+    await recordLoginAttempt(local, ip, false, "otp_expired");
+    throw new AuthFailure(401, "otp_expired", "The code expired. Request a new one.");
+  }
+
+  const [attempted] = await db
+    .update(adminOtpChallenges)
+    .set({ attempts: sql`${adminOtpChallenges.attempts} + 1` })
+    .where(and(eq(adminOtpChallenges.id, challenge.id), isNull(adminOtpChallenges.consumedAt), lt(adminOtpChallenges.attempts, OTP_MAX_ATTEMPTS)))
+    .returning({ attempts: adminOtpChallenges.attempts });
+  if (!attempted || !sameHash(challenge.codeHash, otpHash(challenge.id, code))) {
+    if (attempted?.attempts >= OTP_MAX_ATTEMPTS) {
+      await db.update(adminOtpChallenges).set({ consumedAt: now }).where(eq(adminOtpChallenges.id, challenge.id));
+    }
+    await recordLoginAttempt(local, ip, false, "bad_otp");
+    throw new AuthFailure(401, "invalid_otp", "The verification code is incorrect or expired.");
+  }
+
+  const [consumed] = await db
+    .update(adminOtpChallenges)
+    .set({ consumedAt: now })
+    .where(and(eq(adminOtpChallenges.id, challenge.id), isNull(adminOtpChallenges.consumedAt)))
+    .returning({ id: adminOtpChallenges.id });
+  if (!consumed) throw new AuthFailure(401, "otp_expired", "The code has already been used.");
+
+  const [admin] = await db
+    .select()
+    .from(adminUsers)
+    .where(and(eq(adminUsers.role, "super_admin"), eq(adminUsers.status, "active")))
+    .orderBy(asc(adminUsers.createdAt))
+    .limit(1);
+  if (!admin) throw new AuthFailure(403, "admin_unavailable", "No active Super Admin account is configured.");
+
+  await recordLoginAttempt(local, ip, true, "otp_ok");
+  return createAdminSession(admin, request);
+}
 /* ---------------------------- sessions --------------------------- */
 
 export async function readSession(_request?: Request): Promise<ResolvedSession | null> {

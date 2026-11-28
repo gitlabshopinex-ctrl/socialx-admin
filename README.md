@@ -54,6 +54,8 @@ ADMIN_ABSOLUTE_TTL_MINUTES=480
 ADMIN_LOGIN_MAX_ATTEMPTS=5
 ADMIN_LOGIN_WINDOW_MINUTES=10
 ADMIN_ALLOWED_ORIGIN=https://admin.socialx.example  # exact CORS/CSRF origin
+ADMIN_PHONE_NUMBER=01409514273
+NISHCHIT_API_KEY=<server-side Nishchit API key>
 
 # Optional open access (login removed; defaults to false)
 ADMIN_OPEN_ACCESS=false
@@ -88,11 +90,13 @@ enforces every permission, feature flag and lockdown server-side.
 
 ## Authentication & authorization
 
-1. Administrators sign in at `/admin/login` with credentials stored in
-   `admin_users` (scrypt, separate format from SocialX passwords). Ordinary
-   SocialX users cannot authenticate here.
-2. Login is rate limited (5 failures per identity+IP per 10 minutes) and every
-   attempt is recorded.
+1. Administrators sign in at `/admin/login` with a six-digit SMS code sent to
+   `ADMIN_PHONE_NUMBER` through Nishchit. `NISHCHIT_API_KEY` stays server-side.
+   Nishchit sends messages; this app generates, hashes, expires and verifies OTPs
+   in `admin_otp_challenges`.
+2. Codes expire after five minutes, allow five verification attempts, enforce a
+   60-second resend delay and a three-send hourly limit per number. Login attempts
+   are also rate limited and recorded.
 3. Sessions are server-side rows in `admin_sessions`: 30-minute idle expiry,
    8-hour absolute expiry, revocation on logout / role change / password reset /
    disable. The cookie is `httpOnly`, `SameSite=Lax`, `Secure` in production.

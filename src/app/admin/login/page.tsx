@@ -21,9 +21,8 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-socialx-red">Architecture</p>
         <h1 className="mt-4 text-2xl font-semibold text-white">Admin Console → Admin Backend → SocialX API</h1>
         <p className="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400">
-          This website is a separate application. It holds no SocialX database credentials: every read and every
-          mutation is performed by the SocialX platform API using a 60-second signed assertion token minted server-side
-          by this console.
+          This website is a separate application. It holds no SocialX database credentials: every read and mutation is
+          performed by the SocialX platform API using a short-lived signed assertion token minted by this console.
         </p>
         <ul className="mt-8 space-y-3 text-sm text-zinc-400">
           {[
@@ -44,8 +43,8 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           ))}
         </ul>
         <p className="mt-8 text-[11px] text-zinc-600">
-          Ordinary SocialX users cannot sign in here — administrator identities are stored in a separate store with a
-          different password format.
+          Sign in with a one-time code sent to the configured administrator phone. The code expires after five minutes
+          and is verified server-side before a session is created.
         </p>
       </section>
     </main>

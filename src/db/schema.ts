@@ -35,6 +35,20 @@ export const adminLoginAttempts = pgTable("admin_login_attempts", {
 	index("admin_login_attempts_idx").using("btree", table.email.asc().nullsLast().op("text_ops"), table.createdAt.asc().nullsLast().op("text_ops")),
 ]);
 
+export const adminOtpChallenges = pgTable("admin_otp_challenges", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	phone: text().notNull(),
+	codeHash: text("code_hash").notNull(),
+	ip: text().notNull(),
+	attempts: integer().default(0).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'date' }).notNull(),
+	consumedAt: timestamp("consumed_at", { withTimezone: true, mode: 'date' }),
+}, (table) => [
+	index("admin_otp_phone_created_idx").using("btree", table.phone.asc().nullsLast().op("text_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
+	index("admin_otp_ip_created_idx").using("btree", table.ip.asc().nullsLast().op("text_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
+]);
+
 export const sxAccountRestrictions = pgTable("sx_account_restrictions", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	userId: uuid("user_id").notNull(),
