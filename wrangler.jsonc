@@ -4,7 +4,14 @@
   "name": "socialx-admin",
   "compatibility_date": "2026-11-27",
   "compatibility_flags": [
-    "global_fetch_strictly_public"
+    "global_fetch_strictly_public",
+    "nodejs_compat"
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "8eafb487841546daa3e51ec4011a638f"
+    }
   ],
   "routes": [
     {
