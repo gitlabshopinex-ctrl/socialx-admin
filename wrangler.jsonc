@@ -19,7 +19,8 @@
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "socialx-admin"
+      "service": "socialx-admin",
+      "environment": "production"
     }
   ],
   "images": {
