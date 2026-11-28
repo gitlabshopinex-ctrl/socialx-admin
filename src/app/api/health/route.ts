@@ -13,7 +13,14 @@ export async function GET(request: Request) {
       socialxApiBaseUrl: resolveSocialxBaseUrl(new URL(request.url).origin),
       time: new Date().toISOString(),
     });
-  } catch {
+  } catch (error) {
+    console.error("[health] database check failed", {
+      name: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : String(error),
+      cause: error instanceof Error && error.cause instanceof Error
+        ? { name: error.cause.name, message: error.cause.message }
+        : error instanceof Error ? error.cause : undefined,
+    });
     return Response.json({ ok: false }, { status: 500 });
   }
 }
