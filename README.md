@@ -94,6 +94,10 @@ enforces every permission, feature flag and lockdown server-side.
    `ADMIN_PHONE_NUMBER` through Nishchit. `NISHCHIT_API_KEY` stays server-side.
    Nishchit sends messages; this app generates, hashes, expires and verifies OTPs
    in `admin_otp_challenges`.
+   Before enabling login, apply `drizzle/0001_admin_otp_challenges.sql` to the
+   same PostgreSQL database configured as `DATABASE_URL`; Cloudflare deploys do
+   not execute database migrations automatically. Check `/api/health` for the
+   database, OTP table, and active Super Admin readiness checks.
 2. Codes expire after five minutes, allow five verification attempts, enforce a
    60-second resend delay and a three-send hourly limit per number. Login attempts
    are also rate limited and recorded.

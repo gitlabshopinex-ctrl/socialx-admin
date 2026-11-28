@@ -177,14 +177,33 @@ export async function requestAdminOtp(request: Request) {
       }),
       signal: AbortSignal.timeout(15_000),
     });
+    const responseText = await response.text();
+    let providerResponse: unknown;
+    try {
+      providerResponse = responseText ? JSON.parse(responseText) : undefined;
+    } catch {
+      providerResponse = undefined;
+    }
     if (!response.ok) {
       await db.delete(adminOtpChallenges).where(eq(adminOtpChallenges.id, challenge.id));
-      throw new AuthFailure(502, "otp_send_failed", "SMS provider could not accept the verification code");
+      const providerCode =
+        typeof providerResponse === "object" && providerResponse !== null && "code" in providerResponse && typeof providerResponse.code === "string"
+          ? providerResponse.code
+          : undefined;
+      console.error("[admin-otp] Nishchit rejected SMS", { status: response.status, providerCode });
+      if (response.status === 401 || response.status === 403) {
+        throw new AuthFailure(503, "otp_provider_auth", "Nishchit rejected the API key. Check that the Cloudflare secret is current and has SMS permission.");
+      }
+      if (response.status === 400 || response.status === 422) {
+        throw new AuthFailure(502, "otp_provider_request", "Nishchit rejected the SMS request. Check the sender setup and destination number format.");
+      }
+      throw new AuthFailure(502, "otp_provider_rejected", "Nishchit could not accept the SMS right now. Try again shortly.");
     }
   } catch (error) {
     if (error instanceof AuthFailure) throw error;
     await db.delete(adminOtpChallenges).where(eq(adminOtpChallenges.id, challenge.id));
-    throw new AuthFailure(502, "otp_send_failed", "Could not contact the SMS provider. Try again shortly.");
+    console.error("[admin-otp] Nishchit request failed", { name: error instanceof Error ? error.name : typeof error });
+    throw new AuthFailure(502, "otp_provider_unreachable", "Could not reach Nishchit. Try again shortly.");
   }
 
   return {

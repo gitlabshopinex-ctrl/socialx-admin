@@ -133,7 +133,19 @@ function fail(error: unknown) {
     return Response.json({ error: { code: "validation_failed", message: "Invalid request", missing: error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) } }, { status: 400, headers: JSON_HEADERS });
   }
   console.error("[admin-api]", error);
-  return Response.json({ error: { code: "internal_error", message: "Admin Console backend error" } }, { status: 500, headers: JSON_HEADERS });
+  if (error instanceof Error && error.message === "DATABASE_URL is required") {
+    return Response.json(
+      { error: { code: "database_not_configured", message: "DATABASE_URL is missing from the Cloudflare Worker environment." } },
+      { status: 503, headers: JSON_HEADERS },
+    );
+  }
+  if (error instanceof Error && /admin_otp_challenges.*does not exist/i.test(error.message)) {
+    return Response.json(
+      { error: { code: "otp_migration_required", message: "The database is missing the OTP table. Apply drizzle/0001_admin_otp_challenges.sql and redeploy." } },
+      { status: 503, headers: JSON_HEADERS },
+    );
+  }
+  return Response.json({ error: { code: "internal_error", message: "Admin Console backend error. Check the Cloudflare Worker logs for the request ID and database/provider error." } }, { status: 500, headers: JSON_HEADERS });
 }
 
 async function handle(request: NextRequest, segments: string[]): Promise<Response> {
